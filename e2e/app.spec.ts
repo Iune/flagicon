@@ -102,10 +102,15 @@ test('replacing and clearing the image', async ({ page }) => {
 
 test('keyboard: the upload area is focusable and opens the file picker', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, 'no keyboard on mobile');
+  // Turning on file-chooser interception is asynchronous in Chromium; listening only at the
+  // keypress races it (about 1 in 5 runs under load), so start listening before navigating.
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.goto('/');
   // Safari on macOS only tabs to buttons with Option+Tab unless the user turns on full keyboard access.
   await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#dropzone')).toBeFocused(); // first stop in the tab order
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await page.keyboard.press('Enter');
+  const chooser = await chooserPromise;
   await chooser.setFiles(join(inputs, 'triangle-1200x800.png'));
   await expect(page.locator('.result')).toHaveCount(2);
   await page.getByRole('link', { name: /Download center/i }).focus();
