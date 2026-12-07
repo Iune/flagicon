@@ -100,9 +100,10 @@ test('replacing and clearing the image', async ({ page }) => {
   await expect(page.locator('#dropzone')).toBeFocused();
 });
 
-test('keyboard: the upload area is focusable and opens the file picker', async ({ page, isMobile }) => {
+test('keyboard: the upload area is focusable and opens the file picker', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, 'no keyboard on mobile');
-  await page.keyboard.press('Tab');
+  // Safari on macOS only tabs to buttons with Option+Tab unless the user turns on full keyboard access.
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#dropzone')).toBeFocused(); // first stop in the tab order
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
   await chooser.setFiles(join(inputs, 'triangle-1200x800.png'));
