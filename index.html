@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flag Icon</title>
+    <meta name="description" content="Turn any flag image into a 14 × 14 circular icon, right in your browser." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=IBM+Plex+Mono:wght@400&family=Newsreader:opsz,wght@6..72,500&display=swap"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <h1>Flag Icon</h1>
+        <p class="tagline">Turn any flag into a circular icon.</p>
+      </header>
+
+      <section aria-label="Choose an image">
+        <input
+          id="file-input"
+          class="visually-hidden"
+          type="file"
+          accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+          tabindex="-1"
+          aria-hidden="true"
+        />
+        <button type="button" class="dropzone" id="dropzone" aria-describedby="error">
+          <svg class="dropzone-icon" aria-hidden="true" viewBox="0 0 24 24" width="40" height="40">
+            <rect x="2.75" y="4.75" width="18.5" height="14.5" rx="1" />
+            <path d="M3 16.5l4.5-4.5 4 3.5 3-3 6.5 5.5" />
+          </svg>
+          <span class="dropzone-title" id="dropzone-title">Drop your flag image here</span>
+          <span class="dropzone-hint">or click to browse <span aria-hidden="true">•</span> PNG or JPEG</span>
+        </button>
+        <p class="error" id="error" role="alert" hidden></p>
+      </section>
+
+      <section class="source" id="source" aria-label="Selected image" hidden>
+        <img class="source-thumb" id="source-thumb" alt="" />
+        <div class="source-meta">
+          <p class="source-name" id="source-name"></p>
+          <p class="source-dims" id="source-dims"></p>
+        </div>
+        <button type="button" class="icon-button" id="clear" aria-label="Remove image">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </section>
+
+      <section class="results" id="results" aria-label="Generated icons" aria-live="polite" hidden></section>
+
+      <template id="result-template">
+        <article class="result">
+          <div class="result-preview">
+            <img class="result-large" width="112" height="112" alt="" />
+          </div>
+          <div class="result-footer">
+            <div>
+              <h2 class="result-title"></h2>
+              <p class="result-meta">
+                <img class="result-actual" width="14" height="14" alt="" />
+                <span>14 × 14 px</span>
+              </p>
+            </div>
+            <a class="icon-button download" download>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
+                <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+              </svg>
+            </a>
+          </div>
+        </article>
+      </template>
+
+      <footer class="footer">
+        <p>Images are processed locally on your device.</p>
+        <p><a href="https://github.com/Iune/flagicon">GitHub</a></p>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
