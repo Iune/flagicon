@@ -1,64 +1,114 @@
-# Overview
+# Flag Icon
 
-Package `flagicon` provides a function to generate flag icons from image files
+Turn any flag image into a 14 × 14 circular icon with a grey border, right in your browser.
 
-By default the flag icon will be of size 14x14 pixels; the original image will
-be resized to this size, with a 2px border with color `#808080`.
+Flag Icon is a static web page: choose or drop a PNG or JPEG and it immediately shows two
+icons, one cropped from the center of the flag and one from the left (hoist) side, which
+suits flags like Ohio's ![Ohio flagicon](img/oh-left.png "Left-aligned Ohio Flagicon")
+whose design sits near the flagpole. Download either one as `<name>-center.png` or
+`<name>-left.png`.
 
-If the image is not square, `flagicon` first crops the image (centered at the center
-of the image) such that it is square before it resizes the image.
+Everything runs on your device. No image is uploaded anywhere; the only network requests
+are for the page itself and its Google Fonts.
 
-# Usage
-## Overview
-```
-Usage: flagicon [--output OUTPUT] [--left] INPUT
+This replaces the original Go command-line tool, which is kept in [`legacy/`](legacy/) as
+the reference implementation. The web version reproduces its output pixel for pixel (see
+[Compatibility with the Go tool](#compatibility-with-the-go-tool)).
 
-Positional arguments:
-  INPUT                  Path to input image file
+## Development
 
-Options:
-  --output OUTPUT, -o OUTPUT
-                         Output file name [default: out.png]
-  --left, -l             Generate flagicon from left-side of image, rather than the center
-  --help, -h             display this help and exit
-```
+Requires Node.js 22 or newer.
 
-## General Usage
-
-Let us image that we wish to create a flagicon for the state flag of New Mexico, which we have saved as `nm.png`. To generate a basic flagicon for the state flag, we can run:
-
-```
-flagicon nm.png
+```sh
+npm ci
+npm run dev        # local dev server
+npm test           # unit + legacy pixel-regression tests (Vitest)
+npm run build      # static site in dist/
+npm run preview    # serve dist/ locally
+npm run test:e2e   # browser tests (Playwright: Chromium, Firefox, WebKit, mobile)
 ```
 
-This would run `flagicon` and create ![New Mexico flagicon](img/nm.png "New Mexico Flagicon"), which would be saved as `out.png`.
+The first `npm run test:e2e` needs browsers: `npx playwright install chromium firefox webkit`.
 
-## Saving to Specific Files
+## Deploying
 
-Let us take the same example from above. Here, we wish to create a flagicon for the state flag of New Mexico, but we wish to name the generated flagicon image as `nm_icon.png`. To do this, we can run
+`npm run build` writes a fully static site to `dist/` with relative asset paths, so it can
+be served from any host and any sub-path. There is no server code.
+
+- **GitHub Pages:** `.github/workflows/pages.yml` tests, builds and deploys on every push to
+  `master`. Enable it once under *Settings → Pages → Build and deployment → Source: GitHub
+  Actions*.
+- **Cloudflare Pages / Netlify / any static host:** build command `npm run build`, output
+  directory `dist`.
+
+## How it works
+
+`src/engine/` is a standalone, DOM-free TypeScript port of the legacy pipeline:
+
+1. **Decode** (`png.ts`, `jpeg.ts`) into the same Go image type the Go tool saw
+   (`*image.RGBA`, `NRGBA`, `Gray`, `YCbCr` 4:2:0, `Paletted`, 16-bit types, …). The type
+   matters because the Go resizer rounds differently for each one. The JPEG decoder is a port
+   of Go's `image/jpeg`, including its integer IDCT.
+2. **Crop** to a `min(width, height)` square, centered or anchored top-left
+   (`oliamb/cutter`).
+3. **Resize** with `nfnt/resize`'s `Thumbnail(14, 14, …, Bilinear)` (`resize.ts`). Sources
+   already 14 px or smaller are not upscaled and keep the Go tool's original placement.
+4. **Compose** (`compose.ts`): draw through gg's circular clip centered at (7, 7) with radius
+   7, then stroke the same circle in `#808080` at 2 px while the clip is active (so about
+   1 px shows). The clip mask and stroke coverage come from gg's own rasterizer, recorded
+   in `geometry.ts` by `legacy/tools/geometry/gen.sh`, and are applied with gg's exact
+   integer compositing.
+5. **Encode** as a transparent RGBA PNG, converting from premultiplied alpha the way Go's
+   PNG encoder does.
+
+The page (`index.html`, `src/main.ts`, `src/styles.css`) runs the engine in a Web Worker
+and previews the actual encoded PNGs. No Canvas drawing is used for output pixels.
+
+## Compatibility with the Go tool
+
+`fixtures/inputs/` holds 42 test images: landscape, portrait, square, odd and even sizes,
+tiny sources (1×1 up to 14×20), sharp diagonals, fine emblems, alpha, palette (1/2/8-bit,
+with and without transparency), grayscale (8/16-bit, with transparency and alpha), 16-bit
+RGB/RGBA, interlaced PNGs and baseline, progressive, 4:2:0, 4:2:2, 4:4:4 and grayscale
+JPEGs. `npm test` compares all 196 decoded RGBA values of every output against two sets of
+goldens produced by the Go tool:
+
+| Golden set | Produced by | Result |
+| --- | --- | --- |
+| `fixtures/golden-release/` | the original release binary (`legacy/bin/`, built Feb 2018 with Go 1.10) | 84/84 identical |
+| `fixtures/golden-go1.26/` | `legacy/flagicon.go` rebuilt today (versions in `VERSIONS.txt`) | 84/84 identical |
+
+The two Go builds disagree with each other in two places, and the web app follows the
+**release binary** by default since that is what made existing icons:
+
+- **Centered crops with an odd short side.** The `cutter` version in the 2018 build cut a
+  square one pixel smaller (e.g. 8×8 instead of 9×9 for a 15×9 source); this was fixed
+  upstream in May 2018. The difference can be large for small sources.
+- **JPEG decoding.** Go replaced its IDCT after 1.10, which changes some decoded samples by 1.
+  After resizing this shows up as ±1 on a few icon pixels.
+
+The engine supports both (`generateIcons(bytes, 'go1.26')`), and both are tested.
+Regenerate the goldens with `legacy/make-goldens.sh` (needs Go and Linux x86-64 for the
+release binary).
+
+Not covered by the goldens: CMYK/YCCK JPEGs and Adobe RGB JPEGs (ported but untested
+against Go), and inputs over 64 megapixels, which the web app refuses to protect browser
+memory.
+
+## Project layout
 
 ```
-flagicon nm.png -o nm_icon.png
+index.html, src/        the web page
+src/engine/             image engine (no DOM)
+tests/                  Vitest unit and pixel-regression tests
+e2e/                    Playwright browser tests
+fixtures/               test inputs and Go-generated golden icons
+legacy/                 original Go source, release binary and fixture tools
+LICENSES/               notices for ported code
 ```
 
-This would run `flagicon` and create ![New Mexico flagicon](img/nm.png "New Mexico Flagicon"), which would be saved as `nm_icon.png`.
+## License
 
-## Dealing with Rectangular Images 
-
-When dealing with square images, `flagicon` simply creates the circular flagicons from the center of the image. But most flags, with the notable exception of the ![Vatican flagicon](img/vt.png "Vatican Flagicon") Vatican City and ![Switzerland flagicon](img/ch.png "Switzerland Flagicon") Switzerland, are not square. How can we control which parts of the flag to include in the flagicon?
-
-When dealing with non-square images, such as the state flag of New Mexico from the previous examples, we see that by default, `flagicon` uses the center of the image to generate the flagicon. However, many flags, such as the state flag of Ohio, have their primary design on the left-hand side of the flag, close to the flag pole. 
-
-If we use the default behavior of `flagicon` to generate a flagicon for the state flag of Ohio, we get the following flagicon: ![Ohio flagicon](img/oh-center.png "Centered Ohio Flagicon").
-
-```
-flagicon oh.png -o oh_icon.png
-```
-
-However, we see that a large portion of the "primary details" in the Ohio state flag are not present in the centered flagicon. When cropping the image to generate the circular flagicon, we want `flagicon` to use the left side of the image rather than the center of the image.
-
-To do this, we can use the `-l` flag, which tells the program to use the left side of the image for the flagicon. Using this option produces the following flagicon: ![Ohio flagicon](img/oh-left.png "Left-aligned Ohio Flagicon").
-
-```
-flagicon -l oh.png -o oh_icon_left.png
-```
+MIT, see [LICENSE.md](LICENSE.md). Ported code keeps its original notices in
+[`LICENSES/`](LICENSES/): Go (BSD), nfnt/resize (ISC), gg (MIT), oliamb/cutter (MIT),
+FreeType-Go (FTL), and the MPEG Software Simulation Group IDCT.

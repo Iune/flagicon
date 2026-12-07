@@ -1,0 +1,31 @@
+package gg
+
+import (
+	"image"
+
+	"github.com/golang/freetype/raster"
+)
+
+// FlagiconSpan is one span emitted by the stroke rasterizer.
+type FlagiconSpan struct {
+	Y, X0, X1 int
+	Alpha     uint32
+}
+
+// DumpFlagiconGeometry replays the exact clip and stroke calls made by
+// flagicon.go and returns the clip mask plus the raw stroke spans.
+func DumpFlagiconGeometry() (*image.Alpha, []FlagiconSpan) {
+	dc := NewContext(14, 14)
+	dc.DrawCircle(7, 7, 7)
+	dc.Clip()
+	dc.DrawCircle(7, 7, 7)
+	dc.SetHexColor("#808080")
+	dc.SetLineWidth(2)
+	var spans []FlagiconSpan
+	dc.stroke(raster.PainterFunc(func(ss []raster.Span, done bool) {
+		for _, s := range ss {
+			spans = append(spans, FlagiconSpan{s.Y, s.X0, s.X1, s.Alpha})
+		}
+	}))
+	return dc.mask, spans
+}
