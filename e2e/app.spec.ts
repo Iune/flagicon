@@ -71,8 +71,10 @@ test('drag and drop works', async ({ page }) => {
   }, bytes);
   await expect(page.locator('.result')).toHaveCount(2);
   await expect(page.locator('#source-name')).toHaveText('dropped flag.png');
+  // Check the attribute: Playwright's WebKit build reports spaces in suggestedFilename as underscores.
+  await expect(page.getByRole('link', { name: /Download left/i })).toHaveAttribute('download', 'dropped flag-left.png');
   const dl = await download(page, /Download left/i);
-  expect(dl.name).toBe('dropped flag-left.png');
+  expect(dl.name.replace(/_/g, ' ')).toBe('dropped flag-left.png');
 });
 
 test('invalid files show an inline error and no stale results', async ({ page }) => {
